@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>现代五子棋</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e6e6e6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        h1 {
+            font-size: 2.8rem;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #00dbde, #fc00ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .subtitle {
+            font-size: 1rem;
+            opacity: 0.8;
+        }
+        .game-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 30px;
+            max-width: 1200px;
+            width: 100%;
+        }
+        .board-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #boardCanvas {
+            background: #8b4513;
+            background-image: 
+                linear-gradient(to right, rgba(139, 69, 19, 0.9) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(139, 69, 19, 0.9) 1px, transparent 1px),
+                radial-gradient(circle at 50% 50%, #a0522d, #8b4513 70%);
+            background-size: 40px 40px, 40px 40px, 100% 100%;
+            border-radius: 8px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            cursor: pointer;
+        }
+        .controls {
+            margin-top: 25px;
+            display: flex;
+            gap: 15px;
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        }
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+        }
+        .btn:active {
+            transform: translateY(0);
+        }
+        #undoBtn {
+            background: linear-gradient(90deg, #3498db, #2980b9);
+            color: white;
+        }
+        #restartBtn {
+            background: linear-gradient(90deg, #e74c3c, #c0392b);
+            color: white;
+        }
+        .info-panel {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 25px;
+            min-width: 250px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+        }
+        .player-turn {
+            font-size: 1.4rem;
+            margin-bottom: 20px;
+            text-align: center;
+            padding: 12px;
+            border-radius: 12px;
+            transition: background 0.3s;
+        }
+        .black-turn {
+            background: rgba(0, 0, 0, 0.4);
+            box-shadow: inset 0 0 0 2px #333;
+        }
+        .white-turn {
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: inset 0 0 0 2px #aaa;
+        }
+        .player-info {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 10px;
+        }
+        .player-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            margin-right: 12px;
+        }
+        .black-icon {
+            background: radial-gradient(circle at 30% 30%, #666, #000);
+            box-shadow: 0 3px 6px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.2);
+        }
+        .white-icon {
+            background: radial-gradient(circle at 30% 30%, #fff, #ccc);
+            box-shadow: 0 3px 6px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.8);
+        }
+        .history-title {
+            margin-top: 25px;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        #moveHistory {
+            list-style: none;
+            max-height: 200px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        #moveHistory li {
+            padding: 8px 12px;
+            margin-bottom: 6px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 6px;
+            font-family: monospace;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: linear-gradient(145deg, #2d3436, #1e272e);
+            padding: 40px;
+            border-radius: 24px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+            animation: modalAppear 0.5s ease-out;
+        }
+        @keyframes modalAppear {
+            0% { transform: scale(0.7); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .winner-text {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            background: linear-gradient(90deg, #fdc830, #f37335);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .winner-piece {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            margin: 20px auto;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+        #closeModal {
+            margin-top: 25px;
+            padding: 14px 28px;
+            background: linear-gradient(90deg, #00b09b, #96c93d);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        #closeModal:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+        footer {
+            margin-top: 30px;
+            font-size: 0.9rem;
+            opacity: 0.6;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>五子棋</h1>
+        <p class="subtitle">传统策略 · 现代设计</p>
+    </div>
+    <div class="game-container">
+        <div class="board-section">
+            <canvas id="boardCanvas" width="600" height="600"></canvas>
+            <div class="controls">
+                <button class="btn" id="undoBtn">悔棋</button>
+                <button class="btn" id="restartBtn">重新开始</button>
+            </div>
+        </div>
+        <div class="info-panel">
+            <div id="playerTurn" class="player-turn black-turn">黑方回合</div>
+            <div class="player-info">
+                <div class="player-icon black-icon"></div>
+                <div>
+                    <strong>黑棋玩家</strong>
+                    <div>先手</div>
+                </div>
+            </div>
+            <div class="player-info">
+                <div class="player-icon white-icon"></div>
+                <div>
+                    <strong>白棋玩家</strong>
+                    <div>后手</div>
+                </div>
+            </div>
+            <div class="history-title">落子记录</div>
+            <ul id="moveHistory"></ul>
+        </div>
+    </div>
+    <div id="winModal" class="modal">
+        <div class="modal-content">
+            <div class="winner-text" id="winnerText">黑棋获胜！</div>
+            <div id="winnerPiece" class="winner-piece"></div>
+            <p id="winMessage">恭喜！黑方成功连成五子。</p>
+            <button id="closeModal">继续游戏</button>
+        </div>
+    </div>
+    <footer>
+        <p>© 2023 现代五子棋 | 双人对战模式</p>
+    </footer>
+    <script>
+        const canvas = document.getElementById('boardCanvas');
+        const ctx = canvas.getContext('2d');
+        const undoBtn = document.getElementById('undoBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const playerTurnEl = document.getElementById('playerTurn');
+        const moveHistoryEl = document.getElementById('moveHistory');
+        const winModal = document.getElementById('winModal');
+        const winnerText = document.getElementById('winnerText');
+        const winnerPiece = document.getElementById('winnerPiece');
+        const winMessage = document.getElementById('winMessage');
+        const closeModalBtn = document.getElementById('closeModal');
+
+        const BOARD_SIZE = 15;
+        const CELL_SIZE = canvas.width / (BOARD_SIZE + 1);
+        const PIECE_RADIUS = CELL_SIZE * 0.4;
+        let board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(0));
+        let currentPlayer = 1;
+        let gameOver = false;
+        let moveHistory = [];
+
+        function drawBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const offset = CELL_SIZE;
+            ctx.strokeStyle = '#5d4037';
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                ctx.beginPath();
+                ctx.moveTo(offset + i * CELL_SIZE, offset);
+                ctx.lineTo(offset + i * CELL_SIZE, canvas.height - offset);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(offset, offset + i * CELL_SIZE);
+                ctx.lineTo(canvas.width - offset, offset + i * CELL_SIZE);
+                ctx.stroke();
+            }
+            const dots = [[3,3], [3,11], [7,7], [11,3], [11,11]];
+            ctx.fillStyle = '#000';
+            dots.forEach(([x, y]) => {
+                ctx.beginPath();
+                ctx.arc(offset + x * CELL_SIZE, offset + y * CELL_SIZE, 5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            drawPieces();
+        }
+
+        function drawPieces() {
+            const offset = CELL_SIZE;
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    if (board[i][j] === 0) continue;
+                    const x = offset + i * CELL_SIZE;
+                    const y = offset + j * CELL_SIZE;
+                    const gradient = ctx.createRadialGradient(x-3, y-3, 1, x, y, PIECE_RADIUS);
+                    if (board[i][j] === 1) {
+                        gradient.addColorStop(0, '#666');
+                        gradient.addColorStop(1, '#000');
+                    } else {
+                        gradient.addColorStop(0, '#fff');
+                        gradient.addColorStop(1, '#ccc');
+                    }
+                    ctx.beginPath();
+                    ctx.arc(x, y, PIECE_RADIUS, 0, Math.PI * 2);
+                    ctx.fillStyle = gradient;
+                    ctx.fill();
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+                    ctx.shadowBlur = 8;
+                    ctx.shadowOffsetX = 2;
+                    ctx.shadowOffsetY = 2;
+                    ctx.fill();
+                    ctx.shadowColor = 'transparent';
+                }
+            }
+        }
+
+        function placePiece(x, y) {
+            if (gameOver) return;
+            const col = Math.round((x - CELL_SIZE) / CELL_SIZE);
+            const row = Math.round((y - CELL_SIZE) / CELL_SIZE);
+            if (col < 0 || col >= BOARD_SIZE || row < 0 || row >= BOARD_SIZE || board[col][row] !== 0) return;
+            board[col][row] = currentPlayer;
+            moveHistory.push({col, row, player: currentPlayer});
+            updateMoveHistory();
+            drawBoard();
+            if (checkWin(col, row)) {
+                gameOver = true;
+                showWinModal(currentPlayer);
+                return;
+            }
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updatePlayerTurn();
+        }
+
+        function checkWin(col, row) {
+            const player = board[col][row];
+            const directions = [[1,0], [0,1], [1,1], [1,-1]];
+            for (const [dx, dy] of directions) {
+                let count = 1;
+                for (let step = 1; step < 5; step++) {
+                    const newCol = col + dx * step;
+                    const newRow = row + dy * step;
+                    if (newCol < 0 || newCol >= BOARD_SIZE || newRow < 0 || newRow >= BOARD_SIZE || board[newCol][newRow] !== player) break;
+                    count++;
+                }
+                for (let step = 1; step < 5; step++) {
+                    const newCol = col - dx * step;
+                    const newRow = row - dy * step;
+                    if (newCol < 0 || newCol >= BOARD_SIZE || newRow < 0 || newRow >= BOARD_SIZE || board[newCol][newRow] !== player) break;
+                    count++;
+                }
+                if (count >= 5) return true;
+            }
+            return false;
+        }
+
+        function updatePlayerTurn() {
+            playerTurnEl.textContent = currentPlayer === 1 ? '黑方回合' : '白方回合';
+            playerTurnEl.className = currentPlayer === 1 ? 'player-turn black-turn' : 'player-turn white-turn';
+        }
+
+        function updateMoveHistory() {
+            moveHistoryEl.innerHTML = '';
+            moveHistory.forEach((move, index) => {
+                const li = document.createElement('li');
+                li.textContent = `第${index+1}手: ${move.player===1?'黑':'白'}棋 (${String.fromCharCode(65+move.col)}${move.row+1})`;
+                moveHistoryEl.appendChild(li);
+            });
+            moveHistoryEl.scrollTop = moveHistoryEl.scrollHeight;
+        }
+
+        function showWinModal(player) {
+            winnerText.textContent = player === 1 ? '黑棋获胜！' : '白棋获胜！';
+            winMessage.textContent = player === 1 ? '恭喜！黑方成功连成五子。' : '恭喜！白方成功连成五子。';
+            winnerPiece.className = 'winner-piece';
+            winnerPiece.classList.add(player === 1 ? 'black-icon' : 'white-icon');
+            winModal.style.display = 'flex';
+        }
+
+        function undoMove() {
+            if (gameOver || moveHistory.length === 0) return;
+            const lastMove = moveHistory.pop();
+            board[lastMove.col][lastMove.row] = 0;
+            currentPlayer = lastMove.player;
+            updatePlayerTurn();
+            updateMoveHistory();
+            drawBoard();
+        }
+
+        function restartGame() {
+            board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(0));
+            currentPlayer = 1;
+            gameOver = false;
+            moveHistory = [];
+            updatePlayerTurn();
+            updateMoveHistory();
+            drawBoard();
+        }
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            placePiece(x, y);
+        });
+
+        undoBtn.addEventListener('click', undoMove);
+        restartBtn.addEventListener('click', restartGame);
+        closeModalBtn.addEventListener('click', () => {
+            winModal.style.display = 'none';
+            restartGame();
+        });
+
+        drawBoard();
+        updatePlayerTurn();
+    </script>
+</body>
+</html>
